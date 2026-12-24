@@ -27,6 +27,7 @@ public final class RSLB extends JavaPlugin {
     private static RSLB instance;
     private RSLBCoreAPI coreAPI;
     private LoginHandler authListener;
+    private GlobalListener globalListener;
 
     @Override
     public void onLoad() {
@@ -39,7 +40,8 @@ public final class RSLB extends JavaPlugin {
             this.coreAPI = new RSLBCore(this);
             this.coreAPI.load();
             new CommandHandler(this).register();
-            new GlobalListener(this).register();
+            this.globalListener = new GlobalListener(this);
+            this.globalListener.register();
             initAuthListener();
             initMetrics();
         } catch (Throwable e) {
@@ -82,6 +84,9 @@ public final class RSLB extends JavaPlugin {
     @Override
     public void onDisable() {
         try {
+            if (this.globalListener != null) {
+                this.globalListener.close();
+            }
             if (this.authListener != null) {
                 this.authListener.stop();
             }

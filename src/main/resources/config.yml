@@ -18,6 +18,10 @@ settings:
   # 默认值: true
   welcome-message: true
 
+  # Geyser + 本服 Floodgate 2.x，服务配置见 services/floodgate.yml。
+  # 绑定 Java 后跟随正版账号的档案，两边已开启的服务白名单都要通过。
+  floodgate-support: false
+
   # 是否校验客户端的聊天会话公钥（Profile Public Key）。
   # 默认关闭：丢弃客户端的会话更新数据包（ServerboundChatSessionUpdatePacket），
   # 效仿 Lophine 等分支"不校验公钥"的行为，避免外置登录（如 LittleSkin）玩家的密钥因无法通过原版签名校验而被踢出（Invalid signature for profile public key）。

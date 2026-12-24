@@ -1,0 +1,10 @@
+# 需要 settings.floodgate-support: true 和本服 Floodgate 2.x。
+# ID 必须唯一，投入使用后请勿修改。基岩身份使用 XUID 对应的 Floodgate UUID。
+id: 2
+name: 'Floodgate'
+serviceType: FLOODGATE
+
+# 开启后请先让玩家尝试登录，按控制台记录的基岩 UUID 授权。
+# /rslb whitelist specific add 2 <基岩UUID>
+# 即使已绑定正版账号，也需要通过此白名单。
+whitelist: false

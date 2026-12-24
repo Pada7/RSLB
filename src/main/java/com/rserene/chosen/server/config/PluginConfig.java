@@ -31,14 +31,15 @@ import org.spongepowered.configurate.yaml.YamlConfigurationLoader.Builder;
 
 public class PluginConfig {
    private final File dataFolder;
-   private static final Map<ServiceType, String> onlyOneServiceInfoMap = Map.of(ServiceType.OFFICIAL, "official");
+   private static final Map<ServiceType, String> onlyOneServiceInfoMap = Map.of(
+      ServiceType.OFFICIAL, "official", ServiceType.FLOODGATE, "floodgate");
    private boolean nameCorrect;
    private boolean autoNameChange;
    private SqlConfig sqlConfig;
    private String nameAllowedRegular;
    private final RSLBCore core;
    private boolean welcomeMsg;
-   private Map<Integer, BaseServiceConfig> serviceIdMap = new HashMap<>();
+   private volatile Map<Integer, BaseServiceConfig> serviceIdMap = Map.of();
    private long confirmCommandValidTimeMills;
    private long linkAcceptValidTimeMills;
    private boolean metricsEnabled;
@@ -63,6 +64,7 @@ public class PluginConfig {
       this.saveResource("config.yml", false);
       this.saveResource("services/official.yml", false);
       this.saveResource("services/littleskin.yml", false);
+      this.saveResource("services/floodgate.yml", false);
       CommentedConfigurationNode configConfigurationNode = (CommentedConfigurationNode)((Builder)YamlConfigurationLoader.builder()
             .file(new File(this.dataFolder, "config.yml")))
          .build()
@@ -84,21 +86,34 @@ public class PluginConfig {
       this.linkAcceptValidTimeMills = ((CommentedConfigurationNode)configConfigurationNode.node(new Object[]{"settings", "link-accept-valid-mills"})).getLong(30000L);
       this.metricsEnabled = ((CommentedConfigurationNode)configConfigurationNode.node(new Object[]{"settings", "metrics-enabled"})).getBoolean(true);
       this.profileKeyVerify = ((CommentedConfigurationNode)configConfigurationNode.node(new Object[]{"settings", "profile-key-verify"})).getBoolean(false);
+      boolean floodgateSupport = configConfigurationNode.node("settings", "floodgate-support").getBoolean(false);
       Map<Integer, BaseServiceConfig> idMap = new HashMap<>();
 
       try (Stream<Path> list = Files.list(servicesFolder.toPath())) {
          List<BaseServiceConfig> tmp = new ArrayList<>();
-         Set<String> builtInServiceFiles = Set.of("official.yml", "littleskin.yml");
+         Set<String> builtInServiceFiles = floodgateSupport
+            ? Set.of("official.yml", "littleskin.yml", "floodgate.yml")
+            : Set.of("official.yml", "littleskin.yml");
          list.forEach(path -> {
             if (builtInServiceFiles.contains(path.toFile().getName().toLowerCase(Locale.ROOT))) {
                try {
-                  tmp.add(this.readServiceConfig((CommentedConfigurationNode)((Builder)YamlConfigurationLoader.builder().path(path)).build().load()));
+                  var service = this.readServiceConfig(YamlConfigurationLoader.builder().path(path).build().load());
+                  if (path.toFile().getName().equalsIgnoreCase("floodgate.yml") != (service.getServiceType() == ServiceType.FLOODGATE)) {
+                     throw new ConfException("FLOODGATE must be configured in floodgate.yml only");
+                  }
+                  tmp.add(service);
                } catch (Exception e) {
                   this.core.getLogger().log(java.util.logging.Level.SEVERE, "Unable to read authentication service config under file " + path, e);
                }
             }
          });
          Set<ServiceType> notRepeat = new HashSet<>();
+         // 旧服可能已占用 ID 2。不能因新增的可选服务冲突而停用整个登录插件。
+         var bedrock = tmp.stream().filter(c -> c.getServiceType() == ServiceType.FLOODGATE).findFirst().orElse(null);
+         if (bedrock != null && tmp.stream().anyMatch(c -> c != bedrock && c.getId() == bedrock.getId())) {
+            this.core.getLogger().severe("Floodgate 服务 ID " + bedrock.getId() + " 已被占用，请修改 floodgate.yml。已停用基岩登录。");
+            tmp.removeIf(c -> c.getServiceType() == ServiceType.FLOODGATE);
+         }
 
          for (BaseServiceConfig config : tmp) {
             if (onlyOneServiceInfoMap.containsKey(config.getServiceType()) && !notRepeat.add(config.getServiceType())) {
@@ -154,6 +169,14 @@ public class PluginConfig {
       boolean whitelist = ((CommentedConfigurationNode)load.node(new Object[]{"whitelist"})).getBoolean(false);
       SkinRestorerConfig skinRestorer = SkinRestorerConfig.read((CommentedConfigurationNode)load.node(new Object[]{"skinRestorer"}));
       String initNameFormat = ((CommentedConfigurationNode)load.node(new Object[]{"initNameFormat"})).getString("{name}");
+      if (serviceType == ServiceType.FLOODGATE) {
+         if (load.node("whitelist").virtual() || !(load.node("whitelist").raw() instanceof Boolean)) {
+            throw new ConfException("Floodgate whitelist must be true or false");
+         }
+         return new BaseServiceConfig(id, name, BaseServiceConfig.InitUUID.DEFAULT, "{name}", whitelist, skinRestorer) {
+            @Override public ServiceType getServiceType() { return ServiceType.FLOODGATE; }
+         };
+      }
       if (serviceType.isYggdrasilService()) {
          CommentedConfigurationNode yggdrasilAuthNode = (CommentedConfigurationNode)load.node(new Object[]{"yggdrasilAuth"});
          boolean trackIp = ((CommentedConfigurationNode)yggdrasilAuthNode.node(new Object[]{"trackIp"})).getBoolean(false);
@@ -267,5 +290,9 @@ public class PluginConfig {
    @Generated
    public boolean isProfileKeyVerify() {
       return this.profileKeyVerify;
+   }
+
+   public boolean isFloodgateSupport() {
+      return serviceIdMap.values().stream().anyMatch(service -> service.getServiceType() == ServiceType.FLOODGATE);
    }
 }

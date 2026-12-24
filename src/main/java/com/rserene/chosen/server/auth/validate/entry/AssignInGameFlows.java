@@ -52,7 +52,9 @@ public class AssignInGameFlows extends BaseFlows<ValidateContext> {
             }
          }
 
-         if (this.core.getPluginConfig().isAutoNameChange() && validateContext.isOnlineNameUpdated()) {
+         boolean bedrock = validateContext.getBaseServiceAuthenticationResult().getServiceConfig().getServiceType()
+            == com.rserene.chosen.server.service.ServiceType.FLOODGATE;
+         if (!bedrock && this.core.getPluginConfig().isAutoNameChange() && validateContext.isOnlineNameUpdated()) {
             String username = this.core.getSqlManager().getInGameProfileTable().getUsername(inGameUUID);
             if (!ValueUtil.isEmpty(username)) {
                this.core.getSqlManager().getInGameProfileTable().eraseUsername(username);
@@ -78,11 +80,17 @@ public class AssignInGameFlows extends BaseFlows<ValidateContext> {
          if (this.core.getPluginConfig().isNameCorrect()) {
             boolean modified;
             UUID ownerUUID;
+            int suffix = 0;
             for (modified = false;
                (ownerUUID = this.core.getSqlManager().getInGameProfileTable().getInGameUUIDIgnoreCase(fixName)) != null && !ownerUUID.equals(inGameUUID);
                modified = true
             ) {
-               fixName = this.incrementString(fixName);
+               if (bedrock) {
+                  String digits = Integer.toString(++suffix);
+                  fixName = initFixName.substring(0, Math.min(initFixName.length(), 16 - digits.length())) + digits;
+               } else {
+                  fixName = this.incrementString(fixName);
+               }
             }
 
             if (modified) {

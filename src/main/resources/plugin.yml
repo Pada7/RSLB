@@ -5,6 +5,7 @@ author: Chosen_1st
 website: www.RSerene.com
 api-version: '26.3'
 folia-supported: true
+softdepend: [floodgate]
 commands:
   rslb:
     description: "RSLB 登录管理指令"

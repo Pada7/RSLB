@@ -30,11 +30,42 @@
 | 服务端  | **Paper 系核心**: Paper / Folia 及其分叉（如 Purpur、Lophine） |
 | Java | 运行时 Java 25+                                        |
 
-目前支持的 Minecraft 版本: **26.2**、**26.3**
+此基岩兼容版的编译目标为 Minecraft **26.3**。
 
 > **`server.properties` 必配项**：
-> - `online-mode=true`：插件在 netty 层接管会话验证，所有玩家必须经插件认证后才能进入游戏；
+> - `online-mode=true`：插件在 netty 层接管 Java 会话验证。基岩登录需要另行开启下方的 Floodgate 兼容选项；
 > - `enforce-secure-profile=false`：否则外置登录（如 LittleSkin）玩家会被服务端以"安全档案校验失败"强制踢出。
+
+## 基岩版登录（实验性）
+
+适用单服 Paper 系服务端、Java 25 和本服安装的 Geyser-Spigot + Floodgate-Spigot 2.x。使用与服务端版本对应的 RSLB 包，升级前备份 RSLB 数据库和世界存档。
+
+1. 参照 [Floodgate 安装说明](https://geysermc.org/wiki/floodgate/setup/) 设置 Geyser 的 `auth-type: floodgate`。保留 Floodgate 名称前缀（如 `.`）和 `replace-spaces: true`，保护好密钥。不支持代理转发的 Floodgate 身份。
+2. 保持 `online-mode=true`、`enforce-secure-profile=false`。在 `plugins/RSLB/config.yml` 已有的 `settings` 下加入 `floodgate-support: true`，重启服务器。
+3. 查看 `plugins/RSLB/services/floodgate.yml`。默认 `id: 2`，`serviceType: FLOODGATE`，`whitelist: false`。服务 ID 必须唯一，使用后不要再修改。开启白名单前先配置好服务 ID。
+
+### 档案与绑定
+
+- 未绑定的基岩玩家以 XUID 对应的 Floodgate UUID 登记。首次默认沿用该 UUID 和带前缀的名字。已有映射优先，切换或改名后重连生效。基岩玩家修改 Xbox 名称不会重置已选档案。
+- 已绑定玩家按 Floodgate 提供的正版 UUID 查找 `OFFICIAL` 服务，使用正版账号当前档案和进度。此时个人改名、切换档案和 RSLB 关联作用于正版账号。原基岩档案保留，解绑后可重新使用。两份存档不会自动合并。
+- `/rslb link` 沿用 RSLB 的双方确认流程，只改变请求方的档案映射。它不会创建或解除 Floodgate 的永久绑定。
+- 如果需要改变本次登录的名字或 UUID，插件通过 Floodgate 2.x 的握手绑定字段传递档案。此时其他插件可能读到 `isLinked() == true`，皮肤也可能按 Java 档案处理。请勿仅凭该字段授予权限。此接口已弃用，升级 Floodgate 后需复测。
+
+### 白名单与指令示例
+
+在 `services/floodgate.yml` 设置 `whitelist: true` 后重载。让玩家先尝试一次登录，从控制台获取基岩 UUID，执行下列指令时替换尖括号及内容。绑定玩家须同时通过基岩和正版服务已开启的白名单，若两边都开，先加基岩，再重连登记正版。基岩登录不消耗按名预留的临时白名单。
+
+```text
+/rslb whitelist specific add 2 <基岩UUID>
+/rslb whitelist specific add 0 <正版UUID>
+/rslb profile create NewSlot
+/rslb profile set NewSlot 2 <基岩UUID>
+/rslb confirm
+/rslb rename NewName NewSlot
+/rslb confirm
+```
+
+上述切换示例操作独立的基岩档案。要切换已绑定账号当前使用的档案，改用正版服务 ID 和正版 UUID。沿用原有指令权限，档案切换可以指向任意已有档案，只给可信管理员授权。
 
 ## 下载稳定版（GitHub Releases）
 
@@ -56,7 +87,8 @@ plugins/RSLB/
 ├── messages.yml        # 语言文件（可自定义消息）
 ├── services/           # 认证服务配置
 │   ├── official.yml    # 正版服务
-│   └── littleskin.yml  # LittleSkin 服务
+│   ├── littleskin.yml  # LittleSkin 服务
+│   └── floodgate.yml   # 基岩服务（默认关闭）
 ├── RSLB.mv.db          # H2 数据库（默认后端）
 └── bStats/             # bStats 匿名统计配置（全局）
 ```
@@ -73,6 +105,7 @@ plugins/RSLB/
 settings:
   debug: false                    # DEBUG 日志（登录拦截/认证请求详情）
   welcome-message: true           # 登录成功欢迎消息
+  floodgate-support: false        # Geyser + 本服 Floodgate 2.x
   profile-key-verify: false       # 聊天会话公钥校验（默认关闭，丢弃会话更新包避免外置玩家被踢）
   name-allowed-regular: '^[0-9a-zA-Z_]{3,16}$'   # 档案名正则
   auto-correct-name: true         # 名字冲突时自动追加数字

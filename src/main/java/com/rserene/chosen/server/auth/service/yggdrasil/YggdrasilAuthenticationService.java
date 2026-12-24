@@ -41,6 +41,7 @@ public class YggdrasilAuthenticationService {
          UUID inGameUUID = this.core.getSqlManager().getInGameProfileTable().getInGameUUIDIgnoreCase(username);
          if (inGameUUID != null) {
             primaries.addAll(this.core.getSqlManager().getUserDataTable().getOnlineServiceIds(inGameUUID));
+            primaries.retainAll(ids);
          }
       }
 

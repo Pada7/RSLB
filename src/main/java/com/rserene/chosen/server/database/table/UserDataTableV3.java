@@ -149,7 +149,8 @@ public class UserDataTableV3 {
    }
 
    public UUID getOnlineUUID(String username, int serviceId) throws SQLException {
-      String sql = String.format("SELECT %s FROM %s WHERE lower(%s) = ? AND %s = ? LIMIT 1", "online_uuid", this.tableName, "online_name", "service_id");
+      // Floodgate 会截断长名称。名称不唯一时必须用 UUID，避免把权限授予同名账号。
+      String sql = String.format("SELECT %s FROM %s WHERE lower(%s) = ? AND %s = ? LIMIT 2", "online_uuid", this.tableName, "online_name", "service_id");
 
       try (
          Connection connection = this.sqlManager.getPool().getConnection();
@@ -160,7 +161,8 @@ public class UserDataTableV3 {
 
          try (ResultSet resultSet = statement.executeQuery()) {
             if (resultSet.next()) {
-               return Optional.ofNullable(resultSet.getBytes(1)).<UUID>map(ValueUtil::bytesToUuid).orElse(null);
+               UUID match = ValueUtil.bytesToUuid(resultSet.getBytes(1));
+               return resultSet.next() ? null : match;
             }
          }
       }

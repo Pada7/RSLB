@@ -101,9 +101,7 @@ public class MWhitelistCommand {
                   new Pair("service_id", online.getBaseServiceConfig().getId())
                )
          );
-         UUID inGameUUID = CommandHandler.getCore()
-            .getSqlManager()
-            .getUserDataTable()
+         UUID inGameUUID = CommandHandler.getCore().getPlayerHandler()
             .getInGameUUID(online.getOnlineUUID(), online.getBaseServiceConfig().getId());
          if (inGameUUID != null) {
             MessageUtil.kickPlayerIfOnline(inGameUUID, CommandHandler.getCore().getLanguageHandler().getMessage("in_game_whitelist_removed"));

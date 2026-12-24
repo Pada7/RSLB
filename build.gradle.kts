@@ -5,9 +5,19 @@ plugins {
     id("xyz.jpenilla.run-paper") version "3.1.0"
 }
 
-version = "2.2"
+version = "2.2-geyser.2"
 
 repositories {
+    maven("https://repo.opencollab.dev/maven-releases/") {
+        content { includeGroup("org.geysermc.cumulus") }
+    }
+    maven("https://repo.opencollab.dev/maven-snapshots/") {
+        content {
+            includeGroup("org.geysermc.floodgate")
+            includeGroup("org.geysermc.geyser")
+            includeGroup("org.geysermc.event")
+        }
+    }
     mavenCentral()
     maven("https://repo.papermc.io/repository/maven-public/")
     maven("https://repo.dmulloy2.net/repository/public/")
@@ -22,6 +32,17 @@ configurations.configureEach {
 }
 
 dependencies {
+    val floodgateApi = "org.geysermc.floodgate:api:2.2.5-SNAPSHOT"
+    val geyserCommon = "org.geysermc.geyser:common:2.2.1-SNAPSHOT"
+    for (module in listOf(floodgateApi, geyserCommon)) {
+        compileOnly(module) { isTransitive = false }
+        testImplementation(module) { isTransitive = false }
+    }
+    testImplementation("org.junit.jupiter:junit-jupiter:5.13.4")
+    testImplementation("org.mockito:mockito-core:5.20.0")
+    testRuntimeOnly("org.geysermc.cumulus:cumulus:1.1.2") { isTransitive = false }
+    testRuntimeOnly("org.geysermc.event:events:1.1-SNAPSHOT") { isTransitive = false }
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
     paperweight.paperDevBundle("26.4.1.build.+")
 
     compileOnly("org.jetbrains:annotations:26.1.0")
@@ -43,6 +64,7 @@ java {
 }
 
 tasks {
+    test { useJUnitPlatform() }
     shadowJar {
         archiveBaseName = "RSLB"
 

@@ -18,6 +18,7 @@ import com.rserene.chosen.server.profile.GameProfile;
 import com.rserene.chosen.server.service.IService;
 import com.rserene.chosen.server.config.service.BaseServiceConfig;
 import com.rserene.chosen.server.main.RSLBCore;
+import com.rserene.chosen.server.auth.service.FloodgateAuthentication;
 import com.rserene.chosen.server.util.MessageUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -35,7 +36,14 @@ public class PlayerHandler implements HandlerAPI {
    }
 
    public HandleResult pushPlayerQuitGame(UUID inGameUUID, String username) {
+      this.cache.remove(inGameUUID);
       return new HandleResult(Type.NONE, null);
+   }
+
+   public void joinFloodgate(FloodgateAuthentication.Session session) {
+      var account = session.account();
+      this.cache.put(session.profile().getId(), new Entry(account.getResponse(), account.getServiceConfig(),
+         System.currentTimeMillis(), session.source()));
    }
 
    public HandleResult pushPlayerJoinGame(UUID inGameUUID, String username) {
@@ -113,7 +121,9 @@ public class PlayerHandler implements HandlerAPI {
 
    public UUID getInGameUUID(UUID onlineUUID, int serviceId) {
       for (Map.Entry<UUID, PlayerHandler.Entry> entry : this.cache.entrySet()) {
-         if (entry.getValue().onlineProfile.getId().equals(onlineUUID) && entry.getValue().serviceConfig.getId() == serviceId) {
+         var source = entry.getValue().source;
+         if ((entry.getValue().onlineProfile.getId().equals(onlineUUID) && entry.getValue().serviceConfig.getId() == serviceId)
+               || (source != null && source.getResponse().getId().equals(onlineUUID) && source.getServiceConfig().getId() == serviceId)) {
             return entry.getKey();
          }
       }
@@ -169,6 +179,7 @@ public class PlayerHandler implements HandlerAPI {
       private final GameProfile onlineProfile;
       private final BaseServiceConfig serviceConfig;
       private final long signTimeMillis;
+      private final FloodgateAuthentication source;
 
       @NotNull
       public GameProfile getOnlineProfile() {
@@ -201,6 +212,11 @@ public class PlayerHandler implements HandlerAPI {
 
       @Generated
       public Entry(GameProfile onlineProfile, BaseServiceConfig serviceConfig, long signTimeMillis) {
+         this(onlineProfile, serviceConfig, signTimeMillis, null);
+      }
+
+      private Entry(GameProfile onlineProfile, BaseServiceConfig serviceConfig, long signTimeMillis, FloodgateAuthentication source) {
+         this.source = source;
          this.onlineProfile = onlineProfile;
          this.serviceConfig = serviceConfig;
          this.signTimeMillis = signTimeMillis;

@@ -99,7 +99,7 @@ public final class LoginHandler {
     public void start() {
         this.wrapAcceptors();
         this.tickTask = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, task -> injectAll(), 1L, 1L);
-        plugin.getLogger().info("Login interceptor enabled - all logins will be verified against configured Yggdrasil services");
+        plugin.getLogger().info("Login interceptor enabled - Java logins will be verified against configured Yggdrasil services");
     }
 
     public void stop() {

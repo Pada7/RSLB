@@ -1,6 +1,7 @@
 package com.rserene.chosen.server.auth.validate.entry;
 
 import java.util.Locale;
+import com.rserene.chosen.server.auth.service.FloodgateAuthentication;
 import com.rserene.chosen.server.auth.validate.ValidateContext;
 import com.rserene.chosen.server.main.RSLBCore;
 import com.rserene.chosen.server.flows.workflows.BaseFlows;
@@ -15,7 +16,8 @@ public class WhitelistCheckFlows extends BaseFlows<ValidateContext> {
 
    public Signal run(ValidateContext validateContext) {
       try {
-         boolean removed = this.core
+         // Floodgate 名称可能被截断，绑定的 Java 名称也可能过期，不能认领按名预授权。
+         boolean removed = !(validateContext.getBaseServiceAuthenticationResult() instanceof FloodgateAuthentication) && this.core
             .getCacheWhitelistHandler()
             .getCachedWhitelist()
             .remove(validateContext.getBaseServiceAuthenticationResult().getResponse().getName().toLowerCase(Locale.ROOT));

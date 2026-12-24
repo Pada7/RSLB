@@ -5,7 +5,8 @@ import org.jetbrains.annotations.ApiStatus;
 @ApiStatus.NonExtendable
 public enum ServiceType {
    OFFICIAL(true),
-   LITTLESKIN(true);
+   LITTLESKIN(true),
+   FLOODGATE(false);
 
    private final boolean yggdrasilService;
 

@@ -12,18 +12,28 @@ import com.rserene.chosen.server.flows.workflows.Signal;
 
 public class ValidateAuthenticationService {
    private final RSLBCore core;
-   private final SequenceFlows<ValidateContext> sequenceFlows;
+   private final SequenceFlows<ValidateContext> accountChecks;
+   private final AssignInGameFlows assign;
 
    public ValidateAuthenticationService(RSLBCore core) {
       this.core = core;
-      this.sequenceFlows = new SequenceFlows(
-         Arrays.asList(new InitialLoginDataFlows(core), new NameAllowedRegularCheckFlows(core), new WhitelistCheckFlows(core), new AssignInGameFlows(core))
+      this.accountChecks = new SequenceFlows<>(
+         Arrays.asList(new InitialLoginDataFlows(core), new NameAllowedRegularCheckFlows(core), new WhitelistCheckFlows(core))
       );
+      this.assign = new AssignInGameFlows(core);
    }
 
    public ValidateAuthenticationResult checkIn(BaseServiceAuthenticationResult baseServiceAuthenticationResult) {
+      return checkIn(baseServiceAuthenticationResult, true);
+   }
+
+   // 已绑定时只登记、校验基岩账号，不分配或覆盖其独立档案。
+   public ValidateAuthenticationResult checkIn(BaseServiceAuthenticationResult baseServiceAuthenticationResult, boolean assignProfile) {
       ValidateContext context = new ValidateContext(baseServiceAuthenticationResult);
-      Signal run = this.sequenceFlows.run(context);
+      Signal run = this.accountChecks.run(context);
+      if (run == Signal.PASSED && assignProfile) {
+         run = this.assign.run(context);
+      }
       if (run == Signal.PASSED) {
          if (context.isNeedWait()) {
             try {

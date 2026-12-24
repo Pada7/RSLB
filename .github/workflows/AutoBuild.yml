@@ -21,3 +21,4 @@ jobs:
       with:
         name: RSLB Artifact
         path: build/libs/*-all.jar
+
